@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<title>Sukduang — palettes</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#F2EEE6">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared/theme.css">
+<script src="shared/theme.js"></script>
+<style>
+  :root{--serif:"Instrument Serif","Iowan Old Style",Georgia,serif;--sans:"Inter Tight",system-ui,-apple-system,sans-serif}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{background:#E8E4DC;color:#1B2A4A}
+  body{font-family:var(--serif);padding:clamp(24px,4vw,56px);-webkit-font-smoothing:antialiased}
+  header{display:flex;justify-content:space-between;align-items:baseline;gap:24px;margin-bottom:clamp(28px,4vw,48px);flex-wrap:wrap}
+  h1{font-weight:400;font-size:clamp(36px,6vw,72px);letter-spacing:-.02em;line-height:.95}
+  header a{font-family:var(--sans);font-size:13px;letter-spacing:.04em;color:inherit;text-decoration:none;border-bottom:1px solid color-mix(in srgb,currentColor 35%,transparent);padding-bottom:2px}
+  header a:hover{border-color:currentColor}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(16px,2vw,28px)}
+  @media(max-width:860px){.grid{grid-template-columns:1fr}}
+  figure{margin:0;display:flex;flex-direction:column;min-width:0}
+  .meta{padding:0 2px 14px}
+  h2{font-weight:400;font-size:clamp(28px,3vw,40px);letter-spacing:-.02em}
+  .feel{font-style:italic;font-size:16px;line-height:1.35;margin:6px 0 14px;opacity:.72}
+  .swatches{display:flex;gap:8px;flex-wrap:wrap;font-family:var(--sans);font-size:11px;letter-spacing:.04em;text-transform:uppercase}
+  .sw{display:flex;align-items:center;gap:8px}
+  .sw i{width:14px;height:14px;border-radius:50%;display:block;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+  .frame{position:relative;border-radius:2px;overflow:hidden;height:min(58vh,560px);min-height:320px;background:#ccc}
+  .frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
+  .open{margin-top:12px;font-family:var(--sans);font-size:12px;letter-spacing:.04em;color:inherit;text-decoration:none;opacity:.6}
+  .open:hover{opacity:1}
+</style>
+</head>
+<body>
+<header>
+  <h1>Three palettes.</h1>
+  <a href="index.html">Open the hero</a>
+</header>
+<div class="grid" id="grid"></div>
+<script>
+(() => {
+  const keys = { paper: 'Paper', ink: 'Ink', accent: 'Accent', field: 'Field', dot: 'Dot' };
+  const grid = document.getElementById('grid');
+  ['a','b','c'].forEach(id => {
+    const p = Sukduang.PALETTES[id];
+    const fig = document.createElement('figure');
+    const order = ['paper','ink','accent'];
+    fig.innerHTML =
+      '<div class="meta">' +
+        '<h2>' + p.name + '</h2>' +
+        '<p class="feel">' + p.feel + '</p>' +
+        '<div class="swatches">' + order.map(k =>
+          '<span class="sw"><i style="background:' + p[k] + '"></i>' + keys[k] + ' ' + p[k] + '</span>'
+        ).join('') + '</div>' +
+      '</div>' +
+      '<div class="frame"><iframe title="' + p.name + ' — Field" src="concept-2/index.html?palette=' + id + '&preview=1" loading="eager"></iframe></div>' +
+      '<a class="open" href="' + (id === Sukduang.DEFAULT_PALETTE ? 'index.html?concept=2' : 'index.html?palette=' + id + '&concept=2') + '">View full size</a>';
+    grid.appendChild(fig);
+  });
+})();
+</script>
+</body>
+</html>
