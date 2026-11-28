@@ -151,9 +151,42 @@
     return u.pathname + u.search + u.hash;
   }
 
+  const TYPE = {
+    serif: '"Newsreader","Iowan Old Style",Georgia,serif',
+    sans: '"Inter Tight",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif',
+    weight: '500',
+    tracking: 0.05
+  };
+  function wordFont(size) { return TYPE.weight + ' ' + size + 'px ' + TYPE.serif; }
+  function track(ctx, size) { if (ctx && 'letterSpacing' in ctx) ctx.letterSpacing = (size * TYPE.tracking) + 'px'; }
+  function wordLayout(ctx, w, h) {
+    const portrait = w / h < 0.85;
+    const lines = portrait ? ['Suk', 'duang'] : ['Sukduang'];
+    const sample = portrait ? 'duang' : 'Sukduang';
+    ctx.font = wordFont(100);
+    track(ctx, 100);
+    const size = portrait
+      ? Math.min(w * 0.9 / (ctx.measureText(sample).width / 100), h * 0.2)
+      : Math.min(w * 0.82 / (ctx.measureText(sample).width / 100), h * 0.36, 280);
+    ctx.font = wordFont(size);
+    track(ctx, size);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const lh = size * 0.95;
+    const y0 = h / 2 - (lines.length - 1) * lh / 2 - size * 0.04;
+    return { lines, size, y0, lh };
+  }
+  function paintWordmark(ctx, w, h, color) {
+    const L = wordLayout(ctx, w, h);
+    ctx.fillStyle = color;
+    L.lines.forEach((t, i) => ctx.fillText(t, w / 2, L.y0 + i * L.lh));
+    return L;
+  }
+
   root.Sukduang = {
-    DEFAULT_PALETTE, PALETTES, CONCEPTS, ROTATION, WEIGHTS, LABELS,
+    DEFAULT_PALETTE, PALETTES, CONCEPTS, ROTATION, WEIGHTS, LABELS, TYPE,
     idFromSearch, conceptFromSearch,
-    applyPalette, colors, inkRgba, pickConcept, remember, withQuery
+    applyPalette, colors, inkRgba, pickConcept, remember, withQuery,
+    wordFont, track, wordLayout, paintWordmark
   };
 })(typeof window !== 'undefined' ? window : this);

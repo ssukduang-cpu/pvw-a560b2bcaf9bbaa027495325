@@ -8,28 +8,25 @@
 <meta name="robots" content="noindex">
 <meta name="description" content="Sukduang">
 <meta name="theme-color" content="#161513">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/fonts.css">
 <link rel="stylesheet" href="../shared/theme.css">
 <script src="../shared/theme.js"></script>
 <script>Sukduang.applyPalette();</script>
 <style>
-  :root{--serif:Fraunces,"Iowan Old Style",Georgia,serif}
   *{box-sizing:border-box;margin:0;padding:0}
   html,body{height:100%;background:var(--field);color:var(--ink);overscroll-behavior:none}
   body{font-family:var(--serif);overflow:hidden;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
   canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none}
   h1{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   footer{position:fixed;left:0;right:0;bottom:0;padding:0 clamp(20px,3.2vw,44px) max(22px,env(safe-area-inset-bottom));
-    font-size:14px;letter-spacing:.02em;opacity:var(--footer-opacity);pointer-events:none}
-  .hint{position:fixed;top:clamp(20px,3.2vw,44px);left:clamp(20px,3.2vw,44px);font-style:italic;font-size:17px;
+    font-family:var(--sans);font-size:12px;letter-spacing:.08em;opacity:var(--footer-opacity);pointer-events:none}
+  .hint{position:fixed;top:clamp(20px,3.2vw,44px);left:clamp(20px,3.2vw,44px);font-family:var(--sans);font-style:normal;font-size:13px;letter-spacing:.06em;
     opacity:var(--hint-opacity);transition:opacity 1.2s;pointer-events:none}
   .hint.gone{opacity:0}
   .static{display:none}
   .calm canvas,.calm .hint{display:none}
   .calm .static{display:grid;place-items:center;position:fixed;inset:0}
-  .static p{font-weight:600;font-size:clamp(52px,14vw,210px);line-height:.9;letter-spacing:-.02em;text-align:center}
+  .static p{font-weight:500;font-size:clamp(52px,14vw,210px);line-height:1;letter-spacing:var(--word-tracking);text-align:center}
   html.preview footer,html.preview .hint{display:none}
 </style>
 </head>
@@ -38,19 +35,20 @@
 <canvas id="c" aria-hidden="true"></canvas>
 <div class="static" aria-hidden="true"><p>Sukduang</p></div>
 <div class="hint" id="hint">Stir it.</div>
-<footer>© Sukduang</footer>
+<footer>Sukduang</footer>
 <script>
 (() => {
   if (new URLSearchParams(location.search).get('preview')) document.documentElement.classList.add('preview');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-  const NAME = 'Sukduang', FONT = '600 Fraunces,"Iowan Old Style",Georgia,serif';
+  const NAME = 'Sukduang';
   const canvas = document.getElementById('c'), ctx = canvas.getContext('2d');
   const hint = document.getElementById('hint');
   const ptr = { x: 0, y: 0, px: 0, py: 0, on: false, down: false };
+  let stirred = false, lastImpulse = 0;
 
   let W, H, dpr, nx, ny, N, raf = 0;
   let u, v, u0, v0, d, d0, tgt, p, div;
-  const ITER = 8, VISCOSITY = 0.00007, DIFF = 0.000004, REST = 0.016;
+  const ITER = 8, VISCOSITY = 0.00007, DIFF = 0.000004, REST = 0.028;
   const IX = (i, j) => i + j * N;
 
   function alloc(a, b) {
@@ -148,10 +146,25 @@
     diffuse(0, d, d0, DIFF, dt);
     d0.set(d);
     advect(0, d, d0, u, v, dt);
+    const idle = !ptr.down && (performance.now() - lastImpulse > 280);
+    const rest = idle ? 0.09 : REST;
     for (let i = 0, n = d.length; i < n; i++) {
-      d[i] += (tgt[i] - d[i]) * REST;
+      d[i] += (tgt[i] - d[i]) * rest;
       if (d[i] < 0) d[i] = 0;
+      if (idle) { u[i] *= 0.9; v[i] *= 0.9; }
     }
+  }
+
+  const crisp = document.createElement('canvas'), cctx = crisp.getContext('2d');
+  const fluidBuf = document.createElement('canvas');
+  const settledBuf = document.createElement('canvas');
+  const maskBuf = document.createElement('canvas');
+
+  function paintCrisp() {
+    crisp.width = canvas.width; crisp.height = canvas.height;
+    cctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cctx.clearRect(0, 0, W, H);
+    Sukduang.paintWordmark(cctx, W, H, Sukduang.colors().ink);
   }
 
   function stamp() {
@@ -159,17 +172,7 @@
     off.width = nx; off.height = ny;
     const o = off.getContext('2d');
     o.clearRect(0, 0, nx, ny);
-    const portrait = W / H < 0.85;
-    const lines = portrait ? ['Suk', 'duang'] : [NAME];
-    let size = 40;
-    o.font = '600 40px Fraunces';
-    if (portrait) size = Math.min(nx * 0.92 / (o.measureText('duang').width / 40), ny * 0.22);
-    else size = Math.min(nx * 0.84 / (o.measureText(NAME).width / 40), ny * 0.42);
-    o.font = '600 ' + size + 'px Fraunces';
-    o.textAlign = 'center'; o.textBaseline = 'middle'; o.fillStyle = '#fff';
-    o.letterSpacing = (size * 0.01) + 'px';
-    const lh = size * 0.92, y0 = ny / 2 - (lines.length - 1) * lh / 2;
-    lines.forEach((t, i) => o.fillText(t, nx / 2, y0 + i * lh));
+    Sukduang.paintWordmark(o, nx, ny, '#fff');
     const px = o.getImageData(0, 0, nx, ny).data;
     tgt.fill(0); d.fill(0);
     for (let j = 1; j <= ny; j++) for (let i = 1; i <= nx; i++) {
@@ -177,6 +180,7 @@
       tgt[IX(i, j)] = a;
       d[IX(i, j)] = a;
     }
+    paintCrisp();
   }
 
   function hexRgb(hex) {
@@ -185,41 +189,72 @@
     return [n >> 16 & 255, n >> 8 & 255, n & 255];
   }
 
-  const img = { data: null, nx: 0, ny: 0 };
+  const imgF = { data: null, nx: 0, ny: 0 };
+  const imgS = { data: null, nx: 0, ny: 0 };
   function draw() {
     const C = Sukduang.colors();
-    const [br, bg, bb] = hexRgb(C.field);
     const [ir, ig, ib] = hexRgb(C.ink);
     const [ar, ag, ab] = hexRgb(C.accent);
-    if (!img.data || img.nx !== nx || img.ny !== ny) {
-      img.data = ctx.createImageData(nx, ny);
-      img.nx = nx; img.ny = ny;
+    if (!imgF.data || imgF.nx !== nx || imgF.ny !== ny) {
+      imgF.data = ctx.createImageData(nx, ny);
+      imgS.data = ctx.createImageData(nx, ny);
+      imgF.nx = imgS.nx = nx; imgF.ny = imgS.ny = ny;
     }
-    const pix = img.data.data;
-    let k = 0;
+    const pf = imgF.data.data, ps = imgS.data.data;
+    let k = 0, maxDistu = 0;
     for (let j = 1; j <= ny; j++) {
       for (let i = 1; i <= nx; i++) {
         const idx = IX(i, j);
-        let t = d[idx]; if (t < 0) t = 0; if (t > 1) t = 1;
-        t = t * t * (3 - 2 * t);
-        const spd = u[idx] * u[idx] + v[idx] * v[idx];
-        const g = spd > 0.0008 ? Math.min(0.7, spd * 18) : 0;
-        const r = br + (ir - br) * t + (ar - ir) * t * g;
-        const g2 = bg + (ig - bg) * t + (ag - ig) * t * g;
-        const b = bb + (ib - bb) * t + (ab - ib) * t * g;
-        pix[k++] = r; pix[k++] = g2; pix[k++] = b; pix[k++] = 255;
+        let dens = d[idx]; if (dens < 0) dens = 0; if (dens > 1) dens = 1;
+        const diff = Math.abs(dens - tgt[idx]);
+        const spd = Math.sqrt(u[idx] * u[idx] + v[idx] * v[idx]);
+        let distu = (diff - 0.16) / 0.28;
+        if (distu < 0) distu = 0; if (distu > 1) distu = 1;
+        const sd = (spd - 0.025) / 0.10;
+        if (sd > distu) distu = sd > 1 ? 1 : sd;
+        distu = distu * distu * (3 - 2 * distu);
+        if (distu > maxDistu) maxDistu = distu;
+        const gold = spd > 0.02 ? Math.min(0.7, spd * 14) : 0;
+        const r = ir + (ar - ir) * gold, g = ig + (ag - ig) * gold, b = ib + (ab - ib) * gold;
+        const aF = Math.round(255 * dens * distu);
+        pf[k] = r; pf[k+1] = g; pf[k+2] = b; pf[k+3] = aF;
+        const aS = Math.round(255 * (1 - distu));
+        ps[k] = 255; ps[k+1] = 255; ps[k+2] = 255; ps[k+3] = aS;
+        k += 4;
       }
     }
-    const tmp = document.createElement('canvas');
-    // reuse a persistent blit canvas
-    blit.width = nx; blit.height = ny;
-    blit.getContext('2d').putImageData(img.data, 0, 0);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = C.field; ctx.fillRect(0, 0, W, H);
+    // At rest (and once the stir settles), draw the sharp wordmark only.
+    if (maxDistu < 0.08) {
+      if (stirred) {
+        d.set(tgt); d0.set(tgt);
+        u.fill(0); v.fill(0); u0.fill(0); v0.fill(0);
+        stirred = false;
+      }
+      ctx.drawImage(crisp, 0, 0, W, H);
+      return;
+    }
+    fluidBuf.width = nx; fluidBuf.height = ny;
+    settledBuf.width = nx; settledBuf.height = ny;
+    fluidBuf.getContext('2d').putImageData(imgF.data, 0, 0);
+    settledBuf.getContext('2d').putImageData(imgS.data, 0, 0);
+    // soft ink only where the fluid is disturbed
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(blit, 0, 0, W, H);
+    ctx.drawImage(fluidBuf, 0, 0, W, H);
+    // crisp wordmark, masked to settled regions
+    maskBuf.width = canvas.width; maskBuf.height = canvas.height;
+    const mx = maskBuf.getContext('2d');
+    mx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    mx.clearRect(0, 0, W, H);
+    mx.drawImage(crisp, 0, 0, W, H);
+    mx.globalCompositeOperation = 'destination-in';
+    mx.imageSmoothingEnabled = true;
+    mx.drawImage(settledBuf, 0, 0, W, H);
+    mx.globalCompositeOperation = 'source-over';
+    ctx.drawImage(maskBuf, 0, 0, W, H);
   }
-  const blit = document.createElement('canvas');
 
   function addForce() {
     if (!ptr.on && !ptr.down) return;
@@ -227,6 +262,7 @@
     const vy = (ptr.y - ptr.py) / Math.max(H, 1);
     const sp = Math.hypot(vx, vy);
     if (sp < 0.0004 && !ptr.down) return;
+    stirred = true; lastImpulse = performance.now();
     const cx = ptr.x / W * nx, cy = ptr.y / H * ny;
     const rad = ptr.down ? 16 : 12;
     const amp = (ptr.down ? 28 : 18) * Math.min(sp * 80, 2.4);
@@ -260,21 +296,12 @@
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = C.field; ctx.fillRect(0, 0, W, H);
-    const portrait = W / H < 0.85;
-    const lines = portrait ? ['Suk', 'duang'] : [NAME];
-    ctx.font = '600 100px Fraunces';
-    let size = portrait
-      ? Math.min(W * 0.92 / (ctx.measureText('duang').width / 100), H * 0.2)
-      : Math.min(W * 0.84 / (ctx.measureText(NAME).width / 100), H * 0.42);
-    ctx.font = '600 ' + size + 'px Fraunces';
-    ctx.fillStyle = C.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const lh = size * 0.92, y0 = H / 2 - (lines.length - 1) * lh / 2;
-    lines.forEach((t, i) => ctx.fillText(t, W / 2, y0 + i * lh));
+    Sukduang.paintWordmark(ctx, W, H, C.ink);
   }
 
   if (reduce.matches) {
     document.documentElement.classList.add('calm');
-    Promise.race([document.fonts.load('600 100px Fraunces').catch(() => {}), new Promise(r => setTimeout(r, 2500))])
+    Promise.race([document.fonts.load('500 100px Newsreader').catch(() => {}), new Promise(r => setTimeout(r, 2500))])
       .then(staticWord);
     return;
   }
@@ -285,7 +312,11 @@
     acc += Math.min(34, t - last); last = t;
     addForce();
     ptr.px = ptr.x; ptr.py = ptr.y;
-    while (acc >= 1000 / 60) { step(1 / 60); acc -= 1000 / 60; }
+    if (stirred) {
+      while (acc >= 1000 / 60) { step(1 / 60); acc -= 1000 / 60; }
+    } else {
+      acc = 0;
+    }
     draw();
   }
   const start = () => { cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(frame); };
@@ -309,7 +340,7 @@
   document.addEventListener('visibilitychange', () => document.hidden ? cancelAnimationFrame(raf) : start());
   reduce.addEventListener('change', () => location.reload());
 
-  Promise.race([document.fonts.load('600 100px Fraunces').catch(() => {}), new Promise(r => setTimeout(r, 2500))])
+  Promise.race([document.fonts.load('500 100px Newsreader').catch(() => {}), new Promise(r => setTimeout(r, 2500))])
     .then(() => { build(); start(); });
 })();
 </script>
